@@ -1,0 +1,291 @@
+@model HomeViewModel
+@{
+    ViewData["Title"] = "الأسهم الحلال في البورصة المصرية";
+}
+
+<div class="py-4 mb-4 bg-success text-white rounded-3 px-4">
+    <div class="d-flex align-items-baseline gap-3 flex-wrap">
+        <h1 class="fw-bold mb-0">🕌 كاشف</h1>
+        <span class="fs-5 opacity-75">نقاء محفظتك، يبدأ من هنا.</span>
+    </div>
+    <p class="lead mb-0 mt-1">فرز أسهم البورصة المصرية (EGX) وفق أحكام الشريعة الإسلامية</p>
+</div>
+
+<div class="alert alert-warning border-warning mb-4 small" role="alert">
+    <strong>تنبيه:</strong>
+    نسعى من خلال مراجعاتنا الدورية إلى تمكين المستثمرين من الوصول للفرص المتوافقة مع الشريعة وحث الشركات المساهمة على تعزيز القيم الأخلاقية والشفافية، مؤكدين أن نتائجنا هي مادة استرشادية واجتهادية لا تشكل توصيات مالية بالبيع أو الشراء ولا تعكس الجدوى الاقتصادية للسهم. وعليه، فإن قرار الاستثمار يظل مسؤولية المستثمر المنفردة، مع إخلاء مسؤوليتنا القانونية والمالية عن أي قرارات ناتجة عن هذه النتائج التي تخضع للتحديث المستمر وفقاً للبيانات المالية الطارئة.
+</div>
+
+<form method="get" action="/" class="mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">بحث بالرمز أو السهم</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="ابحث بالرمز أو الاسم...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">بحث بالقطاع</label>
+            <div class="dropdown w-100" id="categoryDropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button"
+                        id="categoryDropBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <span id="categoryLabel">
+                        @(Model.CategoryIds.Count > 0
+                            ? $"{Model.CategoryIds.Count} قطاع مختار"
+                            : "الكل")
+                    </span>
+                </button>
+                <ul class="dropdown-menu w-100 p-2" aria-labelledby="categoryDropBtn" style="max-height:220px;overflow-y:auto;">
+                    <li class="border-bottom mb-1 pb-1">
+                        <label class="dropdown-item d-flex align-items-center gap-2 py-1 fw-semibold" style="cursor:pointer;">
+                            <input type="checkbox" class="form-check-input" id="categorySelectAll" style="cursor:pointer;">
+                            الكل
+                        </label>
+                    </li>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        var isChecked = Model.CategoryIds.Contains(cat.Id);
+                        <li>
+                            <label class="dropdown-item d-flex align-items-center gap-2 py-1" style="cursor:pointer;">
+                                <input type="checkbox" class="form-check-input category-check" name="categoryIds"
+                                       value="@cat.Id" @(isChecked ? "checked" : "") style="cursor:pointer;">
+                                @cat.NameAr
+                            </label>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+        @if (Model.Indices.Any())
+        {
+            <div class="col-md-3">
+                <label class="form-label">بحث حسب المؤشر  <small class="text-muted">بحث متقدم</small></label>
+                <div class="dropdown w-100" id="indexDropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button"
+                            id="indexDropBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        <span id="indexLabel">
+                            @(Model.IndexIds.Count > 0
+                                ? $"{Model.IndexIds.Count} مؤشر مختار"
+                                : "الكل")
+                        </span>
+                    </button>
+                    <ul class="dropdown-menu w-100 p-2" aria-labelledby="indexDropBtn" style="max-height:220px;overflow-y:auto;">
+                        <li class="border-bottom mb-1 pb-1">
+                            <label class="dropdown-item d-flex align-items-center gap-2 py-1 fw-semibold" style="cursor:pointer;">
+                                <input type="checkbox" class="form-check-input" id="indexSelectAll" style="cursor:pointer;">
+                                الكل
+                            </label>
+                        </li>
+                        @foreach (var idx in Model.Indices)
+                        {
+                            var isChecked = Model.IndexIds.Contains(idx.Id);
+                            <li>
+                                <label class="dropdown-item d-flex align-items-center gap-2 py-1" style="cursor:pointer;">
+                                    <input type="checkbox" class="form-check-input index-check" name="indexIds"
+                                           value="@idx.Id" @(isChecked ? "checked" : "") style="cursor:pointer;">
+                                    @(!string.IsNullOrEmpty(idx.CommonName) ? idx.CommonName : idx.NameAr)
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
+        <div class="col-md-3">
+            <label class="form-label">بحث بالموقف الشرعي</label>
+            @{
+                var current = Model.ShariahStatus?.ToString();
+                var statusItems = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
+                {
+                    new("🟢 متوافق مع الشريعة",           "Halal",                       current == "Halal"),
+                    new("🔴 غير متوافق مع الشريعة",        "MustPurify",                  current == "MustPurify"),
+                    new("🕐 في انتظار القوائم المالية",     "AwaitingFinancialStatements", current == "AwaitingFinancialStatements"),
+                    new("🚫 تم حجب إعلان الموقف الشرعي",   "StatusBlocked",               current == "StatusBlocked"),
+                };
+            }
+            <select name="shariahStatus" class="form-select" asp-items="statusItems">
+                <option value="">الكل</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-success w-100">بحث</button>
+        </div>
+    </div>
+</form>
+
+@if (!Model.SearchSubmitted)
+{
+    <div class="text-center text-muted py-5">
+        <p class="fs-5">ابحث بالرمز أو اسم الشركة للعثور على الأسهم الحلال</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle">
+            <thead class="table-success">
+                <tr>
+                    <th>الرمز</th>
+                    <th>اسم الشركة</th>
+                    <th>القطاع</th>
+                    <th>الحكم الشرعي</th>
+                    <th>درجة النقاء</th>
+                    <th>الدخل المحظور</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Stocks.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">لا توجد نتائج</td></tr>
+                }
+                @foreach (var stock in Model.Stocks)
+                {
+                    <tr>
+                        <td><strong>@stock.TickerSymbol</strong></td>
+                        <td>@stock.NameAr</td>
+                        <td><span class="badge bg-secondary">@stock.Category.NameAr</span></td>
+                        <td>
+                            @switch (stock.ShariahStatus)
+                            {
+                                case ShariahStatus.Halal:
+                                    <span class="badge bg-success">🟢 متوافق مع الشريعة</span>
+                                    break;
+                                case ShariahStatus.MustPurify:
+                                    <span class="badge bg-danger text-dark">🟡 غير متوافق مع الشريعة (@stock.PurificationRatio%)</span>
+                                    break;
+                                case ShariahStatus.Prohibited:
+                                    <span class="badge bg-danger">🔴 محظور</span>
+                                    break;
+                                case ShariahStatus.NotReviewed:
+                                    <span class="badge bg-danger">⬜ لم يتم مراجعته</span>
+                                    break;
+                                case ShariahStatus.AwaitingFinancialStatements:
+                                    <span class="badge bg-info text-dark">🕐 في انتظار القوائم المالية</span>
+                                    break;
+                                case ShariahStatus.StatusBlocked:
+                                    <span class="badge bg-danger">🚫 تم حجب إعلان الموقف الشرعي</span>
+                                    break;
+                            }
+                        </td>
+                        <td>
+                            @if (stock.PurityGrades != PurityGrade.None)
+                            {
+                                @foreach (var (grade, label, css) in new[]
+                                {
+                                    (PurityGrade.Pure,                       "نقي",                          "bg-success"),
+                                    (PurityGrade.SemiPure,                   "شبه نقي",                      "bg-success"),
+                                    (PurityGrade.ShariaMixedA,               "شرعي مختلط A",                 "bg-warning text-dark"),
+                                    (PurityGrade.ShariaMixedB,               "شرعي مختلط B",                 "bg-warning text-dark"),
+                                    (PurityGrade.ShariaMixedC,               "شرعي مختلط C",                 "bg-warning text-dark"),
+                                    (PurityGrade.NonShariahProhibitedIncome, "غير شرعي دخل محظور",           "bg-danger"),
+                                    (PurityGrade.NonShariahDebts,            "غير شرعي قروض",                "bg-danger"),
+                                    (PurityGrade.NonShariahRibaInvestments,  "غير شرعي استثمارات ربوية",     "bg-danger"),
+                                    (PurityGrade.NonShariahActivity,         "غير شرعي نشاط",                "bg-danger"),
+                                })
+                                {
+                                    if (stock.PurityGrades.HasFlag(grade))
+                                    {
+                                        <span class="badge @css me-1">@label</span>
+                                    }
+                                }
+                            }
+                            else { <span class="text-muted">-</span> }
+                        </td>
+                        <td>
+                            @if (stock.ProhibitedIncomeRatio.HasValue)
+                            {
+                                <span class="fw-semibold">@stock.ProhibitedIncomeRatio%</span>
+                            }
+                            else { <span class="text-muted">-</span> }
+                        </td>
+                        <td><a href="/stocks/@stock.TickerSymbol" class="btn btn-sm btn-outline-success">التفاصيل</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav>
+            <ul class="pagination justify-content-center">
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                        <a class="page-link" href="?search=@Model.Search&@string.Join("&", Model.CategoryIds.Select(id => $"categoryIds={id}"))&@string.Join("&", Model.IndexIds.Select(id => $"indexIds={id}"))&shariahStatus=@Model.ShariahStatus&page=@i">@i</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
+
+@if (Model.LatestArticles.Any())
+{
+    <hr class="my-5">
+    <h3 class="mb-4">آخر المقالات</h3>
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        @foreach (var article in Model.LatestArticles)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    @if (article.FeaturedImagePath != null)
+                    {
+                        <img src="@article.FeaturedImagePath" class="card-img-top" alt="@article.TitleAr" style="height:180px;object-fit:cover">
+                    }
+                    <div class="card-body">
+                        <h6 class="card-title"><a href="/articles/@article.Id" class="text-decoration-none text-dark">@article.TitleAr</a></h6>
+                        <small class="text-muted">@article.PublishedAt?.ToString("dd/MM/yyyy")</small>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="text-center mt-3"><a href="/articles" class="btn btn-outline-success">عرض كل المقالات</a></div>
+}
+
+@section Scripts {
+<script>
+    function setupSelectAll(selectAllId, itemClass, labelId, singularLabel) {
+        var selectAll = document.getElementById(selectAllId);
+        var items = document.querySelectorAll('.' + itemClass);
+        var label = document.getElementById(labelId);
+
+        function updateLabel() {
+            var checked = document.querySelectorAll('.' + itemClass + ':checked');
+            label.textContent = checked.length > 0 && checked.length < items.length
+                ? checked.length + ' ' + singularLabel
+                : 'الكل';
+        }
+
+        function updateSelectAll() {
+            var checked = document.querySelectorAll('.' + itemClass + ':checked');
+            selectAll.checked = items.length > 0 && checked.length === items.length;
+            selectAll.indeterminate = checked.length > 0 && checked.length < items.length;
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                items.forEach(function (cb) { cb.checked = selectAll.checked; });
+                if (!selectAll.checked) {
+                    // uncheck all = show all (no filter)
+                    items.forEach(function (cb) { cb.checked = false; });
+                }
+                updateLabel();
+            });
+        }
+
+        items.forEach(function (cb) {
+            cb.addEventListener('change', function () {
+                updateLabel();
+                updateSelectAll();
+            });
+        });
+
+        // init state on page load
+        updateSelectAll();
+    }
+
+    setupSelectAll('categorySelectAll', 'category-check', 'categoryLabel', 'قطاع مختار');
+    setupSelectAll('indexSelectAll',    'index-check',    'indexLabel',    'مؤشر مختار');
+</script>
+}
